@@ -5,7 +5,14 @@ Vercel serverless entry — Telegram webhook receiver.
 Bot logic bot.py mein hai.
 """
 
+import sys
 import os
+
+# Vercel ka module path project root hota hai, api/ nahi.
+# Isliye api/ directory ko sys.path mein add karo taaki `import bot` kaam kare.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import json
 import asyncio
 import logging
@@ -13,7 +20,7 @@ from http.server import BaseHTTPRequestHandler
 
 from telegram import Update
 
-# bot.py se global application aur helpers import karo
+# Ab yeh kaam karega
 import bot as bot_module
 
 logging.basicConfig(level=logging.INFO)
@@ -55,14 +62,15 @@ class handler(BaseHTTPRequestHandler):
     """Vercel Python function entry — HTTP request handler."""
 
     def do_GET(self):
-        # Health check + webhook setup endpoint
-        if self.path == "/":
+        # Health check
+        if self.path == "/" or self.path == "":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps({"status": "ok", "bot": "alive"}).encode())
             return
 
+        # Webhook setup endpoint
         if self.path == "/set-webhook":
             token = bot_module.BOT_TOKEN
             host = self.headers.get("host", "")
