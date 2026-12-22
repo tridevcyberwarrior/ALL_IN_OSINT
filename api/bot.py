@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OSINT Telegram Bot — v6.4 "WARRIOR EDITION + VERCEL WEBHOOK FIX"
+OSINT Telegram Bot — v6.5 "WARRIOR EDITION + VERCEL WEBHOOK + CALLBACK FIX"
 Developer : Tr!devcyber warrior
 """
 
@@ -1043,24 +1043,56 @@ async def cmd_broadcast(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await _do_broadcast(ctx, update.message, "text", text)
 
 
+# ────────────────────────────── CALLBACK EDIT HELPER ──────────────────────────────
+async def _edit_callback(q, text: str, kb=None, parse_mode=ParseMode.HTML):
+    """Photo message mein caption edit karo, text message mein text — jo bhi ho."""
+    try:
+        if q.message and q.message.text is not None:
+            await q.edit_message_text(
+                text, parse_mode=parse_mode, reply_markup=kb,
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+        elif q.message and q.message.caption is not None:
+            await q.edit_message_caption(
+                caption=text, parse_mode=parse_mode, reply_markup=kb
+            )
+        else:
+            await q.message.reply_text(
+                text, parse_mode=parse_mode, reply_markup=kb,
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+    except BadRequest as e:
+        if "not modified" in str(e).lower():
+            return
+        try:
+            await q.message.reply_text(
+                text, parse_mode=parse_mode, reply_markup=kb,
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+        except Exception:
+            pass
+    except Exception as e:
+        log.warning("edit callback failed: %s", e)
+
+
 # ────────────────────────────── CALLBACKS ──────────────────────────────
 async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
-    await q.answer()
     data = q.data
     uid = q.from_user.id
 
-    if data == "menu":
-        ctx.user_data.pop("pending", None)
-        try:
-            await q.edit_message_caption(
-                caption=WELCOME, parse_mode=ParseMode.HTML, reply_markup=main_menu()
-            )
-        except Exception:
-            await q.message.reply_photo(
-                photo=BANNER_URL, caption=WELCOME,
-                parse_mode=ParseMode.HTML, reply_markup=main_menu(),
-            )
+    # Daily credits — pehle answer karo taaki spinner na atke
+    if data == "daily_credits":
+        await init_user(uid)
+        if await is_special(uid):
+            await q.answer("🌟 Special user — unlimited credits.", show_alert=True)
+            return
+        gave = await check_and_give_daily(uid)
+        if gave:
+            new_bal = await get_credits(uid)
+            await q.answer(f"✅ +{DAILY_CREDITS} credits! Balance: {new_bal}", show_alert=True)
+        else:
+            await q.answer("❌ Aaj ka daily credit already mila hai.", show_alert=True)
         return
 
     if data == "check_join":
@@ -1081,21 +1113,24 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await q.answer("❌ Channel join nahi kiya abhi tak.", show_alert=True)
         return
 
+    await q.answer()
+
+    if data == "menu":
+        ctx.user_data.pop("pending", None)
+        await _edit_callback(q, WELCOME, kb=main_menu())
+        return
+
     if data == "dev":
-        await q.edit_message_caption(
-            caption=DEV_TEXT, parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(
-                [[InlineKeyboardButton("🏠 Menu", callback_data="menu")]]
-            ),
+        await _edit_callback(
+            q, DEV_TEXT,
+            kb=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Menu", callback_data="menu")]]),
         )
         return
 
     if data == "stats":
-        await q.edit_message_caption(
-            caption=await stats_text(), parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(
-                [[InlineKeyboardButton("🏠 Menu", callback_data="menu")]]
-            ),
+        await _edit_callback(
+            q, await stats_text(),
+            kb=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Menu", callback_data="menu")]]),
         )
         return
 
@@ -1104,40 +1139,24 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         txt = f"💳 <b>Your Credits:</b> <code>{await get_credits(uid)}</code>"
         if await is_special(uid):
             txt += "\n\n🌟 <i>Special user — unlimited searches.</i>"
-        await q.edit_message_text(
-            txt, parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup([
+        await _edit_callback(
+            q, txt,
+            kb=InlineKeyboardMarkup([
                 [InlineKeyboardButton("💳 Buy Credits", callback_data="buy_credits")],
                 [InlineKeyboardButton("🏠 Menu", callback_data="menu")],
             ]),
         )
         return
 
-    if data == "daily_credits":
-        await init_user(uid)
-        if await is_special(uid):
-            await q.answer("🌟 Special user — unlimited credits.", show_alert=True)
-            return
-        if await check_and_give_daily(uid):
-            await q.answer(f"✅ +{DAILY_CREDITS} credits!", show_alert=True)
-        else:
-            await q.answer("❌ Aaj ka daily credit already mila hai.", show_alert=True)
-        return
-
     if data == "my_history":
-        await q.edit_message_text(
-            await history_text(uid), parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(
-                [[InlineKeyboardButton("🏠 Menu", callback_data="menu")]]
-            ),
+        await _edit_callback(
+            q, await history_text(uid),
+            kb=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Menu", callback_data="menu")]]),
         )
         return
 
     if data == "buy_credits":
-        await q.edit_message_text(
-            await buy_credits_text(uid), parse_mode=ParseMode.HTML,
-            reply_markup=buy_credits_kb(),
-        )
+        await _edit_callback(q, await buy_credits_text(uid), kb=buy_credits_kb())
         return
 
     if data.startswith("buy_"):
@@ -1145,15 +1164,13 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                  "buy_200": "200 Credits for ₹300",
                  "buy_500": "500 Credits for ₹500"}
         amount = packs.get(data, "Custom")
-        await q.edit_message_text(
+        await _edit_callback(
+            q,
             f"💳 <b>Payment</b>\n\nYou selected: {amount}\n\n"
             f"📥 DM → {PAYMENT_HANDLE}\n"
             f"🆔 Your ID: <code>{uid}</code>\n\n"
             "Payment ke baad screenshot admin ko bhejo.",
-            parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(
-                [[InlineKeyboardButton("🏠 Menu", callback_data="menu")]]
-            ),
+            kb=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Menu", callback_data="menu")]]),
         )
         return
 
@@ -1169,27 +1186,19 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         return
 
     ctx.user_data["pending"] = data
-    await q.edit_message_caption(
-        caption=f"{feat['ask']}\n\n<i>⬅️ Wapas jaane ke liye /start</i>",
-        parse_mode=ParseMode.HTML,
-        reply_markup=InlineKeyboardMarkup(
-            [[InlineKeyboardButton("❌ Cancel", callback_data="menu")]]
-        ),
-    )
+    ask_caption = f"{feat['ask']}\n\n<i>⬅️ Wapas jaane ke liye /start</i>"
+    cancel_kb = InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data="menu")]])
+    await _edit_callback(q, ask_caption, kb=cancel_kb)
 
 
 async def handle_admin_callback(q, ctx: ContextTypes.DEFAULT_TYPE, data: str):
     if data == "admin_stats":
-        await q.edit_message_text(await stats_text(), parse_mode=ParseMode.HTML, reply_markup=admin_menu())
+        await _edit_callback(q, await stats_text(), kb=admin_menu())
         return
 
     if data == "admin_users":
         parts = chunk(await userlist_text())
-        await q.edit_message_text(
-            parts[0], parse_mode=ParseMode.HTML,
-            link_preview_options=LinkPreviewOptions(is_disabled=True),
-            reply_markup=admin_menu() if len(parts) == 1 else None,
-        )
+        await _edit_callback(q, parts[0], kb=admin_menu() if len(parts) == 1 else None)
         for part in parts[1:]:
             await q.message.reply_text(
                 part, parse_mode=ParseMode.HTML,
@@ -1200,7 +1209,7 @@ async def handle_admin_callback(q, ctx: ContextTypes.DEFAULT_TYPE, data: str):
     if data == "admin_blocked_list":
         rows = await get_blocked_users()
         if not rows:
-            await q.edit_message_text("✅ No blocked users.", reply_markup=admin_menu())
+            await _edit_callback(q, "✅ No blocked users.", kb=admin_menu())
             return
         lines = ["📋 <b>Blocked Users</b>\n"]
         for r in rows:
@@ -1211,47 +1220,50 @@ async def handle_admin_callback(q, ctx: ContextTypes.DEFAULT_TYPE, data: str):
                 f"📅 {r.get('blocked_at')}\n────────"
             )
         for part in chunk("\n".join(lines)):
-            await q.message.reply_text(part, parse_mode=ParseMode.HTML)
+            await q.message.reply_text(
+                part, parse_mode=ParseMode.HTML,
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
         return
 
     if data == "admin_add_credits":
         ctx.user_data["admin_action"] = "add_credits"
-        await q.edit_message_text("💳 Send: <code>user_id credits</code>", parse_mode=ParseMode.HTML)
+        await _edit_callback(q, "💳 Send: <code>user_id credits</code>")
         return
 
     if data == "admin_remove_credits":
         ctx.user_data["admin_action"] = "remove_credits"
-        await q.edit_message_text("💸 Send: <code>user_id credits</code>", parse_mode=ParseMode.HTML)
+        await _edit_callback(q, "💸 Send: <code>user_id credits</code>")
         return
 
     if data == "admin_user_history":
         ctx.user_data["admin_action"] = "user_history"
-        await q.edit_message_text("📋 Send user ID:", parse_mode=ParseMode.HTML)
+        await _edit_callback(q, "📋 Send user ID:")
         return
 
     if data == "admin_broadcast":
         ctx.user_data["admin_action"] = "broadcast"
-        await q.edit_message_text("📢 Send broadcast message:", parse_mode=ParseMode.HTML)
+        await _edit_callback(q, "📢 Send broadcast message:")
         return
 
     if data == "admin_special":
-        await q.edit_message_text(
+        await _edit_callback(
+            q,
             "🌟 <b>Special Users</b>\n\n"
             "➕ <code>/special_add user_id name</code>\n"
             "➖ <code>/special_remove user_id</code>",
-            parse_mode=ParseMode.HTML,
-            reply_markup=admin_menu(),
+            kb=admin_menu(),
         )
         return
 
     if data == "admin_block":
         ctx.user_data["admin_action"] = "block"
-        await q.edit_message_text("🚫 Send: <code>user_id reason</code>", parse_mode=ParseMode.HTML)
+        await _edit_callback(q, "🚫 Send: <code>user_id reason</code>")
         return
 
     if data == "admin_unblock":
         ctx.user_data["admin_action"] = "unblock"
-        await q.edit_message_text("✅ Send user ID:", parse_mode=ParseMode.HTML)
+        await _edit_callback(q, "✅ Send user ID:")
         return
 
 
