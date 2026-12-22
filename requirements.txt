@@ -1,0 +1,5 @@
+python-telegram-bot==21.6
+aiohttp==3.10.10
+requests==2.32.3
+pycryptodome==3.21.0
+motor==3.6.0
