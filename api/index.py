@@ -8,8 +8,7 @@ Bot logic bot.py mein hai.
 import sys
 import os
 
-# Vercel ka module path project root hota hai, api/ nahi.
-# Isliye api/ directory ko sys.path mein add karo taaki `import bot` kaam kare.
+# api/ folder ko path mein daalo taaki `import bot` mil jaye
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -20,14 +19,13 @@ from http.server import BaseHTTPRequestHandler
 
 from telegram import Update
 
-# Ab yeh kaam karega
 import bot as bot_module
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("vercel-entry")
 
-# Event loop — Vercel function reuse karta hai, isliye global loop
 _loop = None
+_app_ready = False
 
 
 def _get_loop():
@@ -38,19 +36,27 @@ def _get_loop():
     return _loop
 
 
-async def _process_update(update_data: dict):
-    """Ek update ko PTB Application ke through process karo."""
+async def _ensure_app():
+    """Application ko initialize + start karo (cold start pe ek hi baar)."""
+    global _app_ready
     app = bot_module.application
     if app is None:
-        log.error("Application not initialized")
-        return
-
-    if not app.running:
+        bot_module._setup_app_sync()  # fallback agar bot.py mein sync builder ho
+        app = bot_module.application
+    if app is None:
+        raise RuntimeError("bot_module.application is None")
+    if not getattr(app, "running", False):
         await app.initialize()
         await app.start()
+    _app_ready = True
+    return app
 
+
+async def _process_update(update_data: dict):
+    """Ek Telegram update ko PTB Application se direct process karo."""
+    app = await _ensure_app()
     update = Update.de_json(update_data, app.bot)
-    await app.update_queue.put(update)
+    await app.process_update(update)
 
 
 def _run_update(update_data: dict):
@@ -59,25 +65,21 @@ def _run_update(update_data: dict):
 
 
 class handler(BaseHTTPRequestHandler):
-    """Vercel Python function entry — HTTP request handler."""
+    """Vercel Python function entry."""
 
     def do_GET(self):
-        # Health check
-        if self.path == "/" or self.path == "":
+        if self.path in ("/", "", "/webhook"):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps({"status": "ok", "bot": "alive"}).encode())
             return
 
-        # Webhook setup endpoint
         if self.path == "/set-webhook":
-            token = bot_module.BOT_TOKEN
             host = self.headers.get("host", "")
             url = f"https://{host}/webhook"
-            result = asyncio.get_event_loop().run_until_complete(
-                bot_module.set_webhook(url)
-            )
+            loop = _get_loop()
+            result = loop.run_until_complete(bot_module.set_webhook(url))
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -88,15 +90,11 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        # Telegram webhook POST
         try:
             length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(length) if length else b"{}"
             update_data = json.loads(body.decode("utf-8"))
-
-            # Process update
             _run_update(update_data)
-
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
