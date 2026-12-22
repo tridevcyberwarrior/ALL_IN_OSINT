@@ -1,8 +1,7 @@
 {
   "functions": {
     "api/index.py": {
-      "maxDuration": 60,
-      "includeFiles": "api/bot.py"
+      "maxDuration": 60
     }
   },
   "rewrites": [
