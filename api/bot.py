@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OSINT Telegram Bot — v6.3 "WARRIOR EDITION + VERCEL WEBHOOK"
+OSINT Telegram Bot — v6.4 "WARRIOR EDITION + VERCEL WEBHOOK FIX"
 Developer : Tr!devcyber warrior
 """
 
@@ -1507,8 +1507,10 @@ async def _setup_app():
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     application.add_error_handler(on_error)
 
-    await application.initialize()
-    await application.start()
+    if not application.running:
+        await application.initialize()
+        await application.start()
+
     await init_indexes()
     await application.bot.set_my_commands([
         BotCommand("start", "🏠 Main menu"),
@@ -1530,17 +1532,3 @@ async def set_webhook(url: str) -> dict:
         return {"ok": True, "url": url}
     except Exception as e:
         return {"ok": False, "error": str(e)}
-
-
-async def _lazy_setup():
-    """Vercel cold start pe application ready karo."""
-    await _setup_app()
-
-
-# Cold-start setup — module import hote hi
-try:
-    _loop_boot = asyncio.new_event_loop()
-    asyncio.set_event_loop(_loop_boot)
-    _loop_boot.run_until_complete(_lazy_setup())
-except Exception as e:
-    log.warning("cold-start setup failed: %s", e)
