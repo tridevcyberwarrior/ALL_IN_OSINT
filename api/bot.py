@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OSINT Telegram Bot — v6.5 "WARRIOR EDITION + VERCEL WEBHOOK + CALLBACK FIX"
+OSINT Telegram Bot — v6.6 "WARRIOR EDITION + API REPLACEMENT"
 Developer : Tr!devcyber warrior
 """
 
@@ -45,7 +45,7 @@ from telegram.ext import (
 # ─────────────────────────── CONFIG (all from env) ───────────────────────────
 BOT_TOKEN  = os.getenv("BOT_TOKEN", "")
 DEV_NAME   = os.getenv("DEV_NAME", "Tridevcyber warrior")
-DEV_HANDLE = os.getenv("DEV_HANDLE", "@Tridevcyberwarrior")
+DEV_HANDLE = os.getenv("DEV_HANDLE", "@tridevcyber_api")
 MAX_MSG    = 3900
 BANNER_URL = os.getenv("BANNER_URL", "https://kommodo.ai/i/2zPw8xkS4dhqohoYPUoy")
 START_TIME = time.time()
@@ -601,15 +601,15 @@ FEATURES = {
     "num": {"label": "📱 Number Info", "ask": "📱 <b>Number Info</b>\n\n10-digit mobile number bhejo\n<i>e.g. 9876543210</i>", "clean": lambda q: digits(q, 10), "url": lambda q: f"{INFOAPI_BASE}/search?q={q}"},
     "aadhar": {"label": "🆔 Aadhaar Info", "ask": "🆔 <b>Aadhaar Info</b>\n\n12-digit Aadhaar number bhejo", "clean": lambda q: digits(q, 12), "url": lambda q: f"{INFOAPI_BASE}/aadhar?q={q}"},
     "tg": {"label": "✈️ TG ID → Number", "ask": "✈️ <b>Telegram → Number</b>\n\nTelegram user ID ya @username bhejo", "clean": lambda q: q.strip().lstrip("@"), "url": lambda q: f"https://rootx-osint.in/?type=tg_num&key=FREE_API&query={q}"},
-    "kalyug": {"label": "🔎 Number (Kalyug)", "ask": "🔎 <b>Number Info — Kalyug</b>\n\n10-digit mobile number bhejo", "clean": lambda q: digits(q, 10), "url": lambda q: f"https://kalyug-number-api-sable.vercel.app/api/n?num={q}&key=Kalyug"},
+    "kalyug": {"label": "🔎 Number (Kalyug)", "ask": "🔎 <b>Number Info — Kalyug</b>\n\n10-digit mobile number bhejo", "clean": lambda q: digits(q, 10), "url": lambda q: f"https://botxhere-osint.onrender.com/search?mobile={q}&api_key=toxic"},
     "tele2phone": {"label": "🔗 Tele → Phone", "ask": "🔗 <b>Telegram ID → Phone</b>\n\nNumeric Telegram user ID bhejo", "clean": lambda q: digits(q, 12), "url": lambda q: f"https://tele-to-phone.felixrdx.xyz/api/developer/Cyb3rB4nn3r/fast?key=6051223b2f1c424bbf9257b371506d52&userid={q}"},
     "bomber": {"label": "💥 SMS Bomber", "ask": "💥 <b>SMS Bomber</b>\n\n10-digit number bhejo — bombing turant start\n<i>⚠️ 30 sec me dobara na maaro</i>", "clean": lambda q: digits(q, 10), "url": lambda q: f"https://call-bommber-api.onrender.com/bomber?number={q}"},
     "aadhar_pan": {"label": "💳 Aadhaar → PAN", "ask": "💳 <b>Aadhaar → PAN</b>\n\n12-digit Aadhaar number bhejo", "clean": lambda q: digits(q, 12), "url": lambda q: f"https://aadhar-to-pan-number.vercel.app/pan-info?aadhar_no={q}"},
     "pan_info": {"label": "🪪 PAN Info", "ask": "🪪 <b>PAN Info</b>\n\n10-character PAN number bhejo\n<i>e.g. ABCDE1234F</i>", "clean": alnum, "url": lambda q: f"{PANAPI_BASE}/?pan={q}"},
-    "rc": {"label": "🚗 RC / Vehicle Info", "ask": "🚗 <b>RC / Vehicle Info</b>\n\nVehicle number bhejo\n<i>e.g. JH10CX0992</i>", "clean": alnum, "url": lambda q: f"{API_BASE}/vehicle-v?key={API_KEY}&rc={q}"},
+    "rc": {"label": "🚗 RC / Vehicle Info", "ask": "🚗 <b>RC / Vehicle Info</b>\n\nVehicle number bhejo\n<i>e.g. JH10CX0992</i>", "clean": alnum, "url": lambda q: f"https://botxhere-vehicle.vercel.app/fetch?vehicle={q}"},
     "challan": {"label": "🎫 Vehicle Challan", "ask": "🎫 <b>Vehicle Challan Info</b>\n\nVehicle number bhejo\n<i>e.g. JH10CX0992</i>", "clean": alnum, "url": lambda q: f"{API_BASE}/vehicle-challan?key={API_KEY}&number={q}"},
     "gas": {"label": "🛢️ Indian Gas Info", "ask": "🛢️ <b>Indian Gas Info</b>\n\n10-digit registered mobile number bhejo", "clean": lambda q: digits(q, 10), "url": lambda q: f"{API_BASE}/indian-gas?key={API_KEY}&num={q}"},
-    "imei": {"label": "📟 IMEI Info", "ask": "📟 <b>IMEI Info</b>\n\n15-digit IMEI number bhejo", "clean": lambda q: digits(q, 15), "url": lambda q: f"{API_BASE}/imei?key={API_KEY}&imei_number={q}"},
+    "imei": {"label": "📟 IMEI Info", "ask": "📟 <b>IMEI Info</b>\n\n15-digit IMEI number bhejo", "clean": lambda q: digits(q, 15), "url": lambda q: f"https://imei2number.onrender.com/api/track?imei={q}&apikey=toxic"},
     "leakosint": {"label": "🕵️ LeakOSINT", "ask": "🕵️ <b>LeakOSINT</b>\n\nNumber / Email / Aadhaar / Naam bhejo\n<i>Number ho to 91 auto lag jayega</i>", "clean": leak_query, "url": lambda q: f"{API_BASE}/leak?key={API_KEY}&q={q}"},
     "family": {"label": "👨‍👩‍👧‍👦 Aadhaar → Family", "ask": "👨‍👩‍👧‍👦 <b>Aadhaar → Family Info</b>\n\n12-digit Aadhaar number bhejo", "clean": lambda q: digits(q, 12), "url": lambda q: f"{API_BASE}/family-info?key={API_KEY}&aadhaar={q}"},
     "rc_pdf": {"label": "📄 RC → PDF", "ask": "📄 <b>RC → PDF Generate</b>\n\nVehicle number bhejo, PDF file milegi", "clean": alnum, "url": lambda q: f"http://rc-to-pdf-generate-api.vercel.app/rc?vehicle={q}"},
